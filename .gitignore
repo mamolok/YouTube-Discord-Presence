@@ -1,0 +1,14 @@
+# Private data created locally by the bridge
+local-pairing.json
+local-pairing.json.*
+.presence-config.json
+.env
+.env.*
+*.pem
+*.key
+# Local dependencies and build output
+node_modules/
+*.log
+*.zip
+.DS_Store
+Thumbs.db

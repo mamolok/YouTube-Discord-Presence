@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "MamoLok Presence",
+  "version": "1.0.0",
+  "description": "__MSG_description__",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "MamoLok Presence",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5kNk1VuMlGFq1OoENvEaWOR1cJnYrRRl/VZJ+kXJON7ZRkM2Q0L8AafAa0X82N4l7/54DdzMA3F8RI6zZzHvZp78ALfCHp/47btgXt44YTOc1eJGgt0dgrs3PAYXF/tlxHDpiS55Guh6yPcx83UxaaFdNNmdJj39cGdCjG28zppZXBmB2CdZ3ohRHA3ij31dm/HzPqFIdomiDgnhHFOuz85GiRjDQdFC+TF7cvyDcdFzg9FCpMobOHoz7OdoFMJaxe1n/qRjwrcVrojNCcAie8MSO4BNL7eDwXT1VQbv5318SKI3VCzbKeu5HsMcrfYcLfGPxkhKx6fEKDuOt6Ox4QIDAQAB",
+  "incognito": "not_allowed",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "default_locale": "en"
+}

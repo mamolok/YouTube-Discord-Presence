@@ -1,0 +1,10 @@
+* text=auto
+*.cmd text eol=crlf
+*.png binary
+local-pairing.json export-ignore
+local-pairing.json.* export-ignore
+.presence-config.json export-ignore
+.env export-ignore
+.env.* export-ignore
+*.pem export-ignore
+*.key export-ignore
