@@ -41,13 +41,14 @@ export function makeServer({ token, extensionId, store, status, onChange }) {
     }
     if (!matchesToken(req.headers.authorization, token)) { req.resume(); return send(401, { error: 'Pairing key invalid' }); }
     if (req.method === 'POST' && req.url === '/v1/status') { req.resume(); return send(200, status()); }
-    if (req.method !== 'POST' || !['/v1/playback', '/v1/reset'].includes(req.url)) { req.resume(); return send(404, { error: 'Not found' }); }
+    if (req.method !== 'POST' || !['/v1/playback', '/v1/reset', '/v1/mood'].includes(req.url)) { req.resume(); return send(404, { error: 'Not found' }); }
     if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) { req.resume(); return send(415, { error: 'JSON required' }); }
     try {
       const body = await bodyJson(req);
       if (req.url === '/v1/reset') store.clear();
+      else if (req.url === '/v1/mood') store.setMood(body.mood);
       else store.set(body);
-      onChange?.();
+      onChange?.(req.url === '/v1/mood');
       send(200, { ok: true });
     } catch { if (!res.destroyed) send(400, { error: 'Invalid request' }); }
   });

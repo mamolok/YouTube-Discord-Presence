@@ -1,6 +1,6 @@
 const HOST = 'http://127.0.0.1:38743';
 const POPUP_URL = chrome.runtime.getURL('popup.html');
-const DEFAULTS = { enabled: false, links: false, listening: false, inlineIcon: false };
+const DEFAULTS = { mood: '', enabled: false, links: false, listening: false, inlineIcon: false };
 const trackedTabs = new Set();
 let queue = Promise.resolve();
 let localKey;
@@ -56,13 +56,16 @@ async function receivePlayback(sender, media) {
     if (!media || typeof media !== 'object') return;
     trackedTabs.add(tabId);
     const platform = new URL(sender.url).hostname === 'music.youtube.com' ? 'music' : 'youtube';
-    media = { ...media, platform, links: prefs.links === true, inlineIcon: prefs.inlineIcon === true, listening: prefs.listening === true };
+    media = { ...media, platform, mood: prefs.mood, links: prefs.links === true, inlineIcon: prefs.inlineIcon === true, listening: prefs.listening === true };
   }
   await callBridge('/v1/playback', { tabId, media });
 }
 
 async function control(message) {
   const old = await chrome.storage.local.get(DEFAULTS);
+  if (message.kind === 'mood' && old.enabled) {
+    await callBridge('/v1/mood', { mood: old.mood });
+  }
   if (message.kind === 'settings') {
     const next = {
       enabled: message.enabled === true, links: message.links === true,
@@ -84,7 +87,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
     return true;
   }
-  if (sender.url !== POPUP_URL || !['status', 'settings'].includes(message.kind)) return;
+  if (sender.url !== POPUP_URL || !['status', 'settings', 'mood'].includes(message.kind)) return;
   enqueue(() => control(message)).then(sendResponse, e => sendResponse({ ok: false, error: e.message }));
   return true;
 });

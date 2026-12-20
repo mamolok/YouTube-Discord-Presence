@@ -2,6 +2,14 @@ const VIDEO_ID = /^[\w-]{11}$/;
 // These static product icons are independent of the current video's cover.
 const YOUTUBE_LOGO = 'https://www.gstatic.com/images/branding/product/1x/youtube_64dp.png';
 const MUSIC_LOGO = 'https://www.gstatic.com/images/branding/product/1x/youtube_music_64dp.png';
+// Keys for the six PNG assets uploaded to the configured Discord application.
+const moodImages = new Map([
+  ['😊', 'mamo_happy'], ['😌', 'mamo_relaxed'], ['🥺', 'mamo_emotional'],
+  ['😢', 'mamo_sad'], ['🔥', 'mamo_energetic'], ['💤', 'mamo_sleepy']
+]);
+// This preference never resolves to a Discord image asset.
+const HIDE_ICON = 'no_icon';
+const isMood = value => value === HIDE_ICON || moodImages.has(value);
 const TTL_MS = 45_000;
 const segmenter = new Intl.Segmenter('th', { granularity: 'grapheme' });
 
@@ -29,6 +37,7 @@ export function validatePayload(body) {
   const title = clean(m.title);
   if (!title) throw new Error('Missing title');
   return { tabId: body.tabId, media: {
+    mood: isMood(m.mood) ? m.mood : '',
     platform: m.platform, videoId: m.videoId, title,
     channel: clean(m.channel, m.platform === 'music' ? 'YouTube Music' : 'YouTube'),
     position: m.position, duration: m.duration, visible: m.visible, rate: m.rate,
@@ -52,6 +61,10 @@ export class PlaybackStore {
     if (this.items.size >= 100 && !previous) this.items.delete(this.items.keys().next().value);
     this.items.set(tabId, { media, anchor: canReuse ? previous.anchor : anchor, last: now, priority });
   }
+  setMood(mood) {
+    if (mood !== '' && !isMood(mood)) throw new Error('Invalid mood');
+    for (const {media} of this.items.values()) media.mood = mood;
+  }
   clear() { this.items.clear(); }
   select(now = Date.now()) {
     for (const [id, entry] of this.items) if (now - entry.last > TTL_MS) this.items.delete(id);
@@ -63,31 +76,33 @@ export function createActivity(entry, mode = 'full') {
   if (!entry) return null;
   const { media: m, anchor } = entry;
   const music = m.platform === 'music';
+  const service = music ? 'YouTube Music' : 'YouTube';
   const activity = {
+    name: service,
     type: mode === 'basic' ? 0 : m.listening ? 2 : 3,
     details: m.title,
     state: m.channel,
     instance: false
   };
   const rich = mode === 'full' || mode === 'cover';
-  if (rich) activity.status_display_type = 2;
+  // Request the activity name in member lists. Keep the track in details.
+  if (rich) activity.status_display_type = 0;
   if (m.duration !== null) {
     const start = Math.floor(anchor / 1000);
     activity.timestamps = { start, end: Math.max(start + 1, Math.floor((anchor + m.duration / m.rate * 1000) / 1000)) };
   }
   if (rich && m.links) {
     const url = (music ? 'https://music.youtube.com/watch?v=' : 'https://www.youtube.com/watch?v=') + m.videoId;
-    const service = music ? 'YouTube Music' : 'YouTube';
-    // Discord chooses where to draw small_image. Only plain text can be
-    // positioned directly before the platform name in large_text.
-    const inline = m.inlineIcon || mode === 'cover';
+    // Inline and cover-only modes suppress the badge. Omit large_text
+    // in every mode to avoid a duplicate platform line under the artist.
+    const showBadge = mode === 'full' && !m.inlineIcon && m.mood !== HIDE_ICON;
     activity.assets = {
       large_url: url,
-      large_image: 'https://i.ytimg.com/vi/' + m.videoId + '/hqdefault.jpg',
-      large_text: inline ? (music ? '♫ ' : '▶ ') + service : service
+      // Use the widescreen thumbnail so Discord crops the artwork without the 4:3 padding.
+      large_image: 'https://i.ytimg.com/vi/' + m.videoId + '/mqdefault.jpg'
     };
-    if (!inline) {
-      activity.assets.small_image = music ? MUSIC_LOGO : YOUTUBE_LOGO;
+    if (showBadge) {
+      activity.assets.small_image = moodImages.get(m.mood) ?? (music ? MUSIC_LOGO : YOUTUBE_LOGO);
       activity.assets.small_text = service;
       activity.assets.small_url = url;
     }

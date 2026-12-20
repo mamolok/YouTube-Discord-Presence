@@ -92,9 +92,30 @@ test('mock Discord IPC handshake, set, clear, ping and disconnect', async () => 
   const rpc = new DiscordRpc('123456789012345678', [target]);
   try {
     assert.equal(await rpc.connect(), true);
-    await rpc.setActivity({ details: 'Test' });
+    const store = new PlaybackStore();
+    for (const [platform, listening, name, type] of [
+      ['youtube', false, 'YouTube', 3],
+      ['youtube', true, 'YouTube', 2],
+      ['music', false, 'YouTube Music', 2],
+      ['youtube', false, 'YouTube', 3]
+    ]) {
+      store.set({tabId:1, media:sample({platform, listening, name:'untrusted'})}, 100000);
+      await rpc.setActivity(createActivity(store.select(100000)));
+      const sent = activities.at(-1);
+      assert.equal(sent.name, name);
+      assert.equal(sent.type, type);
+      assert.equal(sent.status_display_type, 0);
+      assert.equal(sent.details, 'Test video');
+      assert.equal(sent.state, 'Test channel');
+      assert.deepEqual(sent.timestamps, {start:80, end:180});
+      assert.ok(!Object.hasOwn(sent.assets, 'large_text'));
+      const host = platform === 'music' ? 'music' : 'www';
+      assert.equal(sent.assets.large_url, 'https://' + host + '.youtube.com/watch?v=abcdefghijk');
+      assert.equal(sent.buttons[0].url, sent.assets.large_url);
+    }
     await rpc.setActivity(null);
-    assert.deepEqual(activities, [{ details: 'Test' }, null]);
+    assert.equal(activities.length, 5);
+    assert.equal(activities.at(-1), null);
     assert.ok(pong);
   } finally {
     rpc.close();
@@ -140,7 +161,7 @@ test('The service selects the logo even when a YouTube video is in listening mod
     const store = new PlaybackStore();
     store.set({tabId:7, media:sample({platform,listening,small_image:'https://example.com/bad.png'})});
     const {assets,buttons} = createActivity(store.select());
-    assert.equal(assets.large_text,service);
+    assert.ok(!Object.hasOwn(assets,'large_text'));
     assert.equal(assets.small_text,service);
     assert.equal(assets.small_image,'https://www.gstatic.com/images/branding/product/1x/'+filename);
     assert.equal(assets.small_url,buttons[0].url);
@@ -149,8 +170,8 @@ test('The service selects the logo even when a YouTube video is in listening mod
   }
 });
 
-test('Inline symbols and logo fallback keep the original thumbnail and link', () => {
-  for (const [platform,label] of [['music','♫ YouTube Music'],['youtube','▶ YouTube']]) {
+test('Inline mode and logo fallback omit the label and preserve the thumbnail and link', () => {
+  for (const platform of ['music','youtube']) {
     const store = new PlaybackStore();
     store.set({tabId:1,media:sample({platform})},100000);
     const entry = store.select(100000);
@@ -159,7 +180,9 @@ test('Inline symbols and logo fallback keep the original thumbnail and link', ()
     store.set({tabId:1,media:sample({platform,inlineIcon:true})},100000);
     const inline = createActivity(store.select(100000));
     assert.deepEqual(inline,withoutLogo);
-    assert.equal(inline.assets.large_text,label);
+    assert.ok(!Object.hasOwn(inline.assets,'large_text'));
+    assert.equal(inline.name,normal.name);
+    assert.equal(inline.assets.large_url,normal.assets.large_url);
     assert.equal(inline.assets.large_image,normal.assets.large_image);
     assert.deepEqual(inline.buttons,normal.buttons);
     assert.deepEqual(inline.timestamps,normal.timestamps);
@@ -176,6 +199,99 @@ test('With image and link sharing disabled, no icon requests or media URLs are s
       assert.equal(activity.assets,undefined);
       assert.equal(activity.buttons,undefined);
       assert.ok(!JSON.stringify(activity).includes('https:'));
+    }
+  }
+});
+
+test('Mood updates all tabs without changing timing, links, priority or cover',()=>{
+  const store = new PlaybackStore();
+  for (const tabId of [1,2]) store.set({tabId,media:sample({platform:tabId===1?'music':'youtube'})},100000);
+  const original = createActivity(store.select(100000));
+  const names = ['happy','relaxed','emotional','sad','energetic','sleepy'];
+  for (const [index,mood] of Array.from('😊😌🥺😢🔥💤').entries()) {
+    store.setMood(mood);
+    const current = createActivity(store.select(100000));
+    assert.equal(current.assets.small_image,'mamo_'+names[index]);
+    assert.equal(current.assets.small_text,'YouTube');
+    current.assets.small_image = original.assets.small_image;
+    assert.deepEqual(current,original);
+  }
+  assert.throws(()=>store.setMood('https://example.com'));
+  store.set({tabId:2,media:null});
+  assert.equal(createActivity(store.select(100000)).assets.small_text,'YouTube Music');
+  store.setMood('');
+  assert.equal(createActivity(store.select(100000)).assets.small_text,'YouTube Music');
+  for (const flags of [{links:false},{inlineIcon:true}]) {
+    store.set({tabId:1,media:sample({...flags,mood:'😊'})});
+    assert.equal(createActivity(store.select()).assets?.small_image,undefined);
+  }
+});
+
+test('Hide icon removes only badge fields on both platforms and survives new playback', () => {
+  for (const platform of ['youtube', 'music']) {
+    const store = new PlaybackStore();
+    const media = sample({platform});
+    store.set({tabId:1, media}, 100000);
+    const original = createActivity(store.select(100000));
+    const expected = structuredClone(original);
+    for (const key of ['small_image','small_text','small_url']) {
+      assert.ok(Object.hasOwn(expected.assets,key));
+      delete expected.assets[key];
+    }
+    store.setMood('😊');
+    store.setMood('no_icon');
+    assert.deepEqual(createActivity(store.select(100000)),expected);
+    const fresh = new PlaybackStore();
+    fresh.set({tabId:1,media:{...media,mood:'no_icon'}},100000);
+    assert.deepEqual(createActivity(fresh.select(100000)),expected);
+    fresh.setMood('');
+    assert.deepEqual(createActivity(fresh.select(100000)),original);
+    fresh.setMood('🔥');
+    assert.equal(createActivity(fresh.select(100000)).assets.small_image,'mamo_energetic');
+  }
+});
+
+test('Platform switches follow the selected tab even for identical tracks with links off', () => {
+  const store = new PlaybackStore();
+  const media = sample({links:false, listening:true});
+  store.set({tabId:1, media},100000);
+  const first = createActivity(store.select(100000));
+  store.set({tabId:2, media:{...media, platform:'music'}},100000);
+  const music = createActivity(store.select(100000));
+  assert.equal(first.name,'YouTube');
+  assert.deepEqual(music,{...first,name:'YouTube Music'});
+  assert.equal(music.assets,undefined);
+  assert.equal(music.buttons,undefined);
+  store.set({tabId:2, media:null},101000);
+  assert.deepEqual(createActivity(store.select(101000)),first);
+});
+
+test('Each badge choice preserves both platforms, artwork, playback and links', () => {
+  const choices = ['', 'no_icon', ...'😊😌🥺😢🔥💤'];
+  for (const platform of ['youtube','music']) {
+    const store = new PlaybackStore();
+    store.set({tabId:1,media:sample({platform,rate:2})},100000);
+    const name = platform === 'music' ? 'YouTube Music' : 'YouTube';
+    const initial = createActivity(store.select(100000));
+    for (const mood of choices) {
+      store.setMood(mood);
+      const activity = createActivity(store.select(100000));
+      assert.equal(activity.name,name);
+      assert.deepEqual(activity.timestamps,{start:90,end:140});
+      assert.equal(activity.details,initial.details);
+      assert.equal(activity.state,initial.state);
+      assert.equal(activity.assets.large_image,initial.assets.large_image);
+      assert.equal(activity.assets.large_url,initial.assets.large_url);
+      assert.deepEqual(activity.buttons,initial.buttons);
+      assert.ok(!Object.hasOwn(activity.assets,'large_text'));
+      if (mood === 'no_icon') {
+        assert.ok(!Object.keys(activity.assets).some(k=>k.startsWith('small_')));
+      } else {
+        assert.equal(activity.assets.small_url,initial.assets.large_url);
+        assert.equal(activity.assets.small_text,name);
+        if (mood) assert.match(activity.assets.small_image,/^mamo_/);
+        else assert.equal(activity.assets.small_image,initial.assets.small_image);
+      }
     }
   }
 });

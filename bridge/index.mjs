@@ -7,7 +7,7 @@ export function startBridge(config) {
   const store = new PlaybackStore();
   let lastActivity = null;
   let lastConnection = false;
-  let busy = false;
+  let busy = false, moodPending = false;
   let stopping = false;
   let lastSend = 0;
   let mode = 'full';
@@ -18,10 +18,13 @@ export function startBridge(config) {
   function status() {
     const entry = store.select();
     const m = entry?.media;
+    const activity = createActivity(entry, mode);
     return {
       discordConnected: rpc.ready, mode, error,
-      published: Boolean(rpc.ready && entry && JSON.stringify(createActivity(entry, mode)) === lastActivity),
+      published: Boolean(rpc.ready && entry && JSON.stringify(activity) === lastActivity),
       playing: m ? {
+        // Only disclose the thumbnail when the selected activity includes it.
+        artwork: activity.assets?.large_image,
         title: m.title, channel: m.channel, listening: m.listening, platform: m.platform,
         position: Math.max(0, (Date.now() - entry.anchor) * m.rate / 1000),
         duration: m.duration, rate: m.rate
@@ -29,7 +32,10 @@ export function startBridge(config) {
     };
   }
 
-  const server = makeServer({ ...config, store, status, onChange: () => void tick() });
+  const server = makeServer({ ...config, store, status, onChange: moodChanged => {
+    moodPending ||= moodChanged;
+    void tick();
+  } });
   server.on('error', e => {
     console.error('Cannot start the local bridge (' + e.code + '). Check if Start.cmd is already running.');
     process.exitCode = 1;
@@ -64,11 +70,13 @@ export function startBridge(config) {
       if (stopping) return;
       waiting = false;
       if (!lastConnection) { console.log('Discord connected.'); lastConnection = true; }
+      const immediate = moodPending;
+      moodPending = false;
       const entry = store.select();
       const activity = createActivity(entry, mode);
       const serialized = activity ? JSON.stringify(activity) : null;
       if (!entry) error = null;
-      if (lastActivity === serialized || (activity && Date.now() - lastSend < 5000)) return;
+      if (lastActivity === serialized || (!immediate && activity && Date.now() - lastSend < 5000)) return;
       try {
         await rpc.setActivity(activity);
         if (Boolean(lastActivity) !== Boolean(activity)) {
@@ -90,7 +98,7 @@ export function startBridge(config) {
     } finally {
       busy = false;
       // A pause/disable may have arrived during an outstanding RPC call.
-      if (!stopping && lastActivity && !store.select() && !error) queueMicrotask(tick);
+      if (!stopping && rpc.ready && (moodPending || (lastActivity && !store.select() && !error))) queueMicrotask(tick);
     }
   }
 

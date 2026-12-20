@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MamoLok Presence",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "__MSG_description__",
   "permissions": [
     "storage"

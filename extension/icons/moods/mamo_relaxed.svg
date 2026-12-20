@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="MamoLok · ผ่อนคลาย">
+  <title>MamoLok · ผ่อนคลาย</title>
+  <defs>
+    <radialGradient id="ml-relaxed" cx="37%" cy="21%" r="78%">
+      <stop stop-color="#A0FFDA"/>
+      <stop offset="1" stop-color="#55EAB7"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(64 64) scale(1.21) translate(-64 -67.5)">
+  <g id="relaxed-head">
+    <ellipse cx="64" cy="67.5" rx="48.5" ry="48.5" fill="#101431"/>
+    <ellipse cx="64" cy="67.5" rx="45" ry="45" fill="#28C399"/>
+    <ellipse cx="64" cy="64.5" rx="44.9" ry="42" fill="url(#ml-relaxed)"/>
+    <g fill-opacity=".73" transform="rotate(-32 43 36)"><ellipse cx="43" cy="36" rx="10" ry="4.6" fill="white"/><ellipse cx="29.5" cy="38" rx="3.2" ry="3.2" fill="white"/></g>
+  </g>
+  <g id="relaxed-expression"><path d="M35 61 Q44 73 54 61" fill="none" stroke="#101431" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(128 0) scale(-1 1)"><path d="M35 61 Q44 73 54 61" fill="none" stroke="#101431" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M55 78 Q64 88 73 78" fill="none" stroke="#101431" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+  </g>
+</svg>

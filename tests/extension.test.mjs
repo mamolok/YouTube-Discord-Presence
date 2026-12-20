@@ -40,12 +40,13 @@ test('Application ID must stay a decimal string and pairing key must be well for
   assert.equal(checkConfig({...config,token:'invalid'}),false);
 });
 
-test('By default, only title, channel and time are present. Links are opt-in', () => {
+test('Platform name is present by default while covers and links are opt-in', () => {
   const store = new PlaybackStore();
   store.set({tabId: 1, media});
   const activity = createActivity(store.select());
   assert.equal(activity.details, media.title);
-  assert.equal(activity.status_display_type, 2);
+  assert.equal(activity.name, 'YouTube');
+  assert.equal(activity.status_display_type, 0);
   assert.equal(activity.assets,undefined);
   assert.equal(activity.buttons,undefined);
   assert.ok(!JSON.stringify(activity).includes(media.videoId));
@@ -132,7 +133,7 @@ test('Settings, close, reset, opt-out and preference enforcement in service work
   assert.equal(requests.length,count);
 });
 
-test('Cover opens the current video on the right service and follows changes', () => {
+test('Widescreen cover opens the current video on the right service and follows changes', () => {
   const store = new PlaybackStore();
   for (const [platform, videoId, host] of [
     ['youtube', '12345678901', 'www.youtube.com'],
@@ -143,7 +144,7 @@ test('Cover opens the current video on the right service and follows changes', (
     const activity = createActivity(store.select());
     assert.equal(activity.assets.large_url, 'https://' + host + '/watch?v=' + videoId);
     assert.equal(activity.assets.large_url, activity.buttons[0].url);
-    assert.equal(activity.assets.large_image, 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg');
+    assert.equal(activity.assets.large_image, 'https://i.ytimg.com/vi/' + videoId + '/mqdefault.jpg');
     assert.equal(createActivity(store.select(), 'text').assets, undefined);
     assert.equal(createActivity(store.select(), 'basic').assets, undefined);
     store.set({ tabId: 1, media: {...media, platform, videoId, links:false} });
@@ -162,4 +163,33 @@ test('Only popup preferences can change the service icon style',async()=>{
   await send(event,yt);
   assert.equal(requests.at(-1).body.media.inlineIcon,true);
   assert.equal(requests.at(-1).body.media.links,true);
+});
+
+test('Mood comes from local preferences and changes without resetting playback',async()=>{
+  const {send,prefs,requests}=await worker();
+  await send({kind:'settings',enabled:true,links:true});
+  prefs.mood='😊';
+  assert.equal(await send({kind:'mood'},yt),'ignored');
+  await send({kind:'mood'});
+  assert.ok(requests.at(-2).url.endsWith('/v1/mood'));
+  assert.equal(requests.at(-2).body.mood,'😊');
+  for (const videoId of ['AAAAAAAAAAA','BBBBBBBBBBB']) {
+    await send({kind:'playback',media:{...media,videoId,mood:'🔥'}},yt);
+    assert.equal(requests.at(-1).body.media.mood,'😊');
+  }
+  assert.equal(requests.some(r=>r.url.endsWith('/v1/reset')),false);
+});
+
+test('A stored Hide icon preference is sent immediately and on later tracks',async()=>{
+  const {send,prefs,requests}=await worker();
+  await send({kind:'settings',enabled:true,links:true});
+  prefs.mood='no_icon';
+  await send({kind:'mood'});
+  assert.ok(requests.at(-2).url.endsWith('/v1/mood'));
+  assert.equal(requests.at(-2).body.mood,'no_icon');
+  for (const videoId of ['AAAAAAAAAAA','BBBBBBBBBBB']) {
+    await send({kind:'playback',media:{...media,videoId,mood:'😊'}},yt);
+    assert.equal(requests.at(-1).body.media.mood,'no_icon');
+  }
+  assert.equal(requests.some(r=>r.url.endsWith('/v1/reset')),false);
 });
