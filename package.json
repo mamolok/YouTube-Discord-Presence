@@ -1,6 +1,6 @@
 {
   "name": "mamolok-presence",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Share YouTube and YouTube Music playback from a Chromium-based browser to Discord Desktop",

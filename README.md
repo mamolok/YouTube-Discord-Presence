@@ -1,7 +1,7 @@
 # MamoLok Presence
 
 **แสดงเพลงและคลิปที่กำลังเล่นในเบราว์เซอร์บน Discord Desktop**  
-Windows 10/11 · YouTube และ YouTube Music · เมนู 14 ภาษา · รุ่น 1.0.2
+Windows 10/11 · YouTube และ YouTube Music · เมนู 14 ภาษา · รุ่น 1.0.3
 
 [English quick start](#english) · [วิธีติดตั้ง](#install) · [วิธีใช้งาน](#usage) · [ความเป็นส่วนตัว](#privacy) · [แก้ปัญหา](#help) · [สำหรับนักพัฒนา](#dev)
 
@@ -137,7 +137,7 @@ git ls-files -- extension/local-pairing.json .presence-config.json .env
 หากคำสั่งแสดงชื่อไฟล์ ให้ตรวจและนำข้อมูลส่วนตัวออกก่อนเผยแพร่ เมื่อพร้อมแล้วให้สร้าง ZIP จาก commit ที่ต้องการ
 
 ```powershell
-git archive --format=zip --prefix=MamoLokPresence/ --output=MamoLok-Presence-v1.0.2.zip HEAD
+git archive --format=zip --prefix=MamoLokPresence/ --output=MamoLok-Presence-v1.0.3.zip HEAD
 ```
 
 ### เอกสารอ้างอิง

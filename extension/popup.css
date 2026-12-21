@@ -4,8 +4,7 @@
 body{margin:0;padding:18px;width:372px;background:var(--bg);color:var(--text);font:14px/1.52 "Segoe UI","Noto Sans Thai",system-ui,sans-serif}
 header,.row,.setting,#time,footer,#badge{display:flex;align-items:center}
 header{gap:10px;margin:0 0 19px}
-h1{margin:0;letter-spacing:-.4px;font:700 16px/1.3 "Segoe UI",Arial,sans-serif}
-h1 span{font-weight:400;color:#c5c6d0}
+h1{margin:0;display:flex;align-items:center}
 #badge{margin-left:auto;font-size:11px;gap:6px;color:var(--muted);padding:4px 8px;background:#24252c;border-radius:20px}
 #badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 #badge[data-kind=ready]{color:var(--accent);background:#21332f}
@@ -52,7 +51,6 @@ footer svg{flex:none}
 
 /* Keep the language control accessible, including while the bridge is offline. */
 header{gap:8px;margin-bottom:15px}
-h1{white-space:nowrap;font-size:15px}
 #badge{margin:0;margin-inline-start:auto;font-size:11px;padding:4px 7px;gap:5px;line-height:1.35;text-align:center}
 #badge:before,input[type=checkbox],header img,.choices{flex-shrink:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
